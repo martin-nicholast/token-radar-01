@@ -1,4 +1,16 @@
-// Token Radar model, radar-2: one snapshot in, one ranked board out.
+// Token Radar model, radar-3: one snapshot in, one ranked board out.
+//
+// radar-3 changes one rule from radar-2. A category median from a single
+// live-token protocol is not a median: it is that one protocol's ratio, and
+// it must not set the multiple for a whole category. Risk Curators had
+// exactly one live comparable in this snapshot (Api3, mcap/TVL 2.975, about
+// 14x the global live median of 0.214), so radar-2 shrunk it to 0.674 and
+// the 0.35 cap still let it through: six of the top 10 were Risk Curators,
+// all at the cap. radar-3 therefore requires at least two live comparables
+// before a category may use its own median; a category with fewer uses the
+// global live median instead. Well-evidenced categories are untouched:
+// Dexs (11 live, 0.302) and RWA (9 live, 0.253) keep their multiples, and
+// the cap stays 0.35. The rule is computed from this snapshot alone.
 //
 // Rankable set: the watchlist rule applied at every TVL, not only above the
 // $50M floor. A protocol is rankable when it records no token (no market cap,
@@ -6,16 +18,19 @@
 // of a token that already trades: its category is not CEX, Bridge, Canonical
 // Bridge, Liquid Staking, Liquid Restaking or Restaked BTC, its name does not
 // end in a version marker, carries no whole word wrapped / staked / staking,
-// and does not begin with an exchange name. That yields 198 rows here: the
-// whole 40-protocol watchlist plus 158 early protocols below the floor.
+// and does not begin with an exchange name. That yields 178 rows here: the
+// whole 40-protocol watchlist plus 138 early protocols below the floor.
 //
 // Implied value follows only from the snapshot's own figures, never from a
 // hand-kept list of names:
 //
 //   comparable = category multiple from live-token protocols in the same
 //                category: median(mcap_usd / tvl_usd) among live protocols,
-//                shrunk toward the global live median with a 3-protocol
-//                prior, clamped to [0.08, 0.35]. No live comparables in the
+//                shrunk toward the global live median with a 5-protocol
+//                prior, clamped to [0.08, 0.35]. A category with fewer than
+//                two live comparables has no median of its own and uses the
+//                global live median instead: one protocol's ratio must never
+//                set a whole category's multiple. No live comparables in the
 //                category: the global median. A category whose tokens trade
 //                richly against TVL is worth more per TVL locked; a category
 //                whose tokens trade thinly is worth less. The median, the
@@ -72,6 +87,8 @@ export interface ModelConstants {
   multiple_floor: number;
   multiple_cap: number;
   shrink_prior: number;
+  /** Live comparables a category needs before it may use its own median; fewer use the global median. */
+  min_live_comparables: number;
 }
 
 export const MODEL: ModelConstants = {
@@ -87,10 +104,11 @@ export const MODEL: ModelConstants = {
   multiple_floor: 0.08,
   multiple_cap: 0.35,
   shrink_prior: 5,
+  min_live_comparables: 2,
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-2';
+export const MODEL_VERSION = 'radar-3';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -211,7 +229,10 @@ function median(sorted: number[]): number {
  * The category comparables for one snapshot: for every category, the median
  * mcap/TVL of its live-token protocols, shrunk toward the global live median
  * with a prior of MODEL.shrink_prior protocols, clamped to the model's floor
- * and cap. Computed from this snapshot alone; no category value is written in.
+ * and cap. A category with fewer than MODEL.min_live_comparables live
+ * protocols has no median of its own and takes the global median: a single
+ * protocol's ratio is a sample of one, not a category comparable. Computed
+ * from this snapshot alone; no category value is written in.
  */
 export function categoryMultiples(snapshot: Snapshot, model: ModelConstants = MODEL): { global: number; byCategory: Map<string, number> } {
   const liveRatios = snapshot.protocols
@@ -229,7 +250,10 @@ export function categoryMultiples(snapshot: Snapshot, model: ModelConstants = MO
   }
   for (const [cat, ratios] of byCat) {
     ratios.sort((a, b) => a - b);
-    const shrunk = (ratios.length * median(ratios) + model.shrink_prior * global) / (ratios.length + model.shrink_prior);
+    const shrunk =
+      ratios.length < model.min_live_comparables
+        ? global
+        : (ratios.length * median(ratios) + model.shrink_prior * global) / (ratios.length + model.shrink_prior);
     byCategory.set(cat, Math.min(model.multiple_cap, Math.max(model.multiple_floor, shrunk)));
   }
   return { global, byCategory };
