@@ -1,123 +1,119 @@
-# Token Radar entry — build log
+# Token Radar — BUILD_LOG.md
 
-Competition: `token-radar-01` (make.fun), "Build the best token launch radar".
-Deadline: 2026-12-14T10:00:00Z. Reward: $1,325 total ($1,000 / $50 x4 / $25 x5).
-Account: martin-nicholast. Entries at build time: 0.
+## radar-3 (2 Dec 2026): one-model-rule fix for the Risk Curators pile-up
 
-This file is a plain summary of the build. It is not a transcript bundle.
-No API key, password, wallet address, or other secret is in this file or in
-this repository.
+### The weakness (radar-2, submitted commit 520e1bb4328761d6e89653ec26855bec817a624e)
 
-## What was built
+Risk Curators took 6 of the top 10, all at the 0.35 category-multiple cap.
+Computed from `kit/input/snapshot.json` (758 protocols, 128 live-token):
 
-A "radar-2" entry, improved over the kit starter (a plain 200-row board with
-a flat 0.25x TVL model):
+- Risk Curators has exactly **1** live-token comparable: Api3,
+  mcap/TVL **2.9747** — about 14x the global live median (**0.2138**).
+- Radar-2 shrank that single ratio with a 5-protocol prior to 0.674, and
+  the 0.35 cap still let it through, so the multiple for all 33 pre-token
+  Risk Curators rows was set by one protocol's ratio. 14 categories sat
+  at the 0.35 cap under radar-2.
+- 11 categories have exactly one live comparable (Chain 3.026, Collateral
+  Management 12.16, Prediction Market 400.20, NFT Marketplace 2.00,
+  Options 1.51, Decentralized AI 2.06, and others) — every one of them
+  had the same single-sample problem.
 
-- `main.ts` (Node 22, standard library only) reads the sealed snapshot at
-  `kit/input/snapshot.json`, scores every rankable pre-token protocol, writes
-  `board.json`, `data.js`, copies `dashboard/` and `screenshots/`, and writes
-  `dossier.json` with `buildDossier` from `vendor/makefun-board.ts`.
-- `lib/model.ts` — the radar-2 model.
-- `vendor/makefun-board.ts` — kit copy, byte-for-byte.
-- `dashboard/` — static page, no network: `index.html`, `app.css`, `app.js`
-  (35,592 bytes total).
-- `screenshots/` — 3 renders at 1440x900: board, protocol detail, filtered view.
+### Alternatives simulated (same snapshot, same model otherwise)
 
-## Model (radar-2)
+- 20-protocol prior, cap 0.35: Risk Curators 0.3453 — barely moves; the
+  cap still binds. Not enough on its own.
+- Cap 0.25, prior 5: top 10 improves (4 Risk Curators, 5 categories) but
+  also caps Dexs at 0.25, although Dexs has 11 live comparables and a
+  median of 0.342 — it punishes well-evidenced categories.
+- Minimum 3 live comparables: also discards Onchain Capital Allocator's
+  two agreeing tiny ratios (0.006, 0.019) and lifts Veda $218M → $298M.
+  Discards real signal; rejected.
 
-Rankable = pre-token AND not a wrapped, staked, or bridged product of a token
-that trades. Excludes CEX, Bridge, Canonical Bridge, Liquid Staking, Liquid
-Restaking, Restaked BTC categories, versioned names, wrapped/staked/staking
-names, and exchange-prefixed names. Applied at every TVL.
+### The fix (chosen)
 
-Implied value = TVL x category_multiple x growth x maturity x chain, where
-the category multiple is the median live market-cap-to-TVL of live-token
-protocols in the same category, shrunk toward the global live median (0.205)
-with a 5-protocol prior and clamped to [0.08, 0.35]. All computed from the
-snapshot, no hardcoded protocol names. All multipliers are rounded to 4
-decimals before multiplying, so the dashboard recomputation matches
-`board.json` exactly (0 mismatches in JS across all 178 rows).
+`lib/model.ts`, `categoryMultiples`, new constant
+`MODEL.min_live_comparables = 2`: a category with fewer than two live
+comparables has no median of its own and uses the global live median.
+A median of one observation is not a median. Nothing else changed:
+same 5-protocol shrink prior, same [0.08, 0.35] clamp, same growth /
+maturity / chain multipliers. Risk Curators 0.35 → **0.2138**; Dexs
+(0.3022, n=11) and RWA (0.2530, n=9) untouched.
 
-Farm plans: 7 steps per protocol, derived from its category, chains, TVL and
-age, each with a cost and a time, including a second distinct qualifying
-action.
+### Before / after top 10 (implied value, USD)
 
-Dashboard: Top 10 spotlight, search, category / chain / watchlist-or-early /
-minimum-TVL filters, sortable columns, a live-token view, and a detail drawer
-with a "Why this rank" breakdown and prev/next navigation.
+| Rank | radar-2 | radar-3 |
+| --- | --- | --- |
+| 1 | Steakhouse Financial (Risk Curators) 852,440,165 | Steakhouse Financial (Risk Curators) 520,719,164 |
+| 2 | Gauntlet (Risk Curators) 507,697,025 | Gauntlet (Risk Curators) 310,130,354 |
+| 3 | Veda (Onchain Capital Allocator) 217,990,513 | Veda (Onchain Capital Allocator) 217,990,513 |
+| 4 | USDD (CDP) 173,797,788 | USDD (CDP) 173,797,788 |
+| 5 | Nonce Capital (Risk Curators) 107,027,286 | Upshift (Onchain Capital Allocator) 78,207,200 |
+| 6 | Upshift (Onchain Capital Allocator) 78,207,200 | Bittensor dTAO (Dexs) 68,197,853 |
+| 7 | RockawayX (Risk Curators) 77,557,693 | Nonce Capital (Risk Curators) 65,378,382 |
+| 8 | Bittensor dTAO (Dexs) 68,197,853 | OnRe (RWA) 60,852,405 |
+| 9 | Hyperithm (Risk Curators) 67,847,699 | OpenTrade (RWA) 53,591,093 |
+| 10 | K3 Capital (Risk Curators) 62,115,090 | Plume Vaults (RWA) 48,796,333 |
 
-## Build steps (2 Dec 2026)
+- Top 10 categories: radar-2: 4 distinct (6 Risk Curators, 2 Onchain
+  Capital Allocator, 1 CDP, 1 Dexs). radar-3: 5 distinct (3 Risk
+  Curators, 3 RWA, 2 Onchain Capital Allocator, 1 CDP, 1 Dexs).
+- Top 20 categories: radar-2: 8 distinct. radar-3: 9 distinct
+  (7 Risk Curators, 5 RWA, 2 Onchain Capital Allocator, 1 each CDP,
+  Dexs, Collateral Markets, Chain, Payments, Stablecoin Wrapper).
+- Total implied value: $3,439,632,375 → $2,659,632,766. More
+  conservative, because the $852M rested on one protocol's ratio.
+- Rows still 178, watchlist 40/40, 7 farm steps per row (124–201 chars),
+  178 distinct implied values, ranks 1..178.
 
-1. Downloaded the kit from make.fun (`/api/competitions/token-radar-01/kit`,
-   tarball) and verified its file hashes against `kit.json`.
-2. Inspected the starter (`starter/main.ts`, `starter/lib/model.ts`,
-   `starter/dashboard/`), `input/snapshot.json` (758 protocols at or above
-   $5M TVL, 40 on the watchlist, snapshot date 2026-11-14) and the rules.
-3. Wrote the radar-2 model in `lib/model.ts` and the improved dashboard in
-   `dashboard/`.
-4. Ran `main.ts` end-to-end with Node v24.22.1:
-   `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input kit/input/snapshot.json`
-   Output: "758 protocols, 40 on the watchlist, 178 rows scored (138 early,
-   24 live set aside)".
-5. Took 3 screenshots at 1440x900 with headless Chrome from the built
-   dashboard and verified them visually.
-6. Ran `python3 check-gate.py out kit` (replicates the seven sealed gate
-   rows). All 7 pass — see Verification below.
-7. Fixed two bugs found during the build: dashboard recomputation disagreed
-   with `board.json` for ~120 rows because multipliers were rounded only for
-   display (fixed by rounding to 4 decimals before multiplying in both the
-   model and the page); a hardcoded "All 198 rows" filter label when the
-   board is 178 rows (fixed to use the real count).
-8. Copied only the submission files into this clean repository directory
-   (no `kit/`, `kit.tar.gz`, `kit.json`, or `out/`), checked for secrets,
-   and committed locally.
+### Files changed (radar-2 → radar-3)
 
-## Verification (re-run 2 Dec 2026)
+- `lib/model.ts` — header comment, `ModelConstants.min_live_comparables`,
+  `MODEL.min_live_comparables = 2`, `MODEL_VERSION = 'radar-3'`,
+  `categoryMultiples` single-comparable fallback; fixed two stale
+  comments ("3-protocol prior" → 5, "198 rows" → 178).
+- `main.ts` — version comment radar-2 → radar-3 (and the same stale
+  "198 rows" → 178).
+- `dashboard/app.js` — version comments; the model panel now renders the
+  shrink prior and the minimum-comparables rule from `data.js` instead of
+  a hardcoded "3-protocol prior" (which disagreed with the model).
+- `dashboard/app.css`, `dashboard/index.html` — version label radar-3.
+- `screenshots/1-board.png`, `2-detail.png`, `3-filtered.png` — retaken
+  at 1440x900 from the radar-3 build (the radar-2 shots showed the old
+  ranking). Board, Steakhouse Financial detail drawer, Lending filter.
+- `README.md` — radar-3 section, corrected global live median 0.205 →
+  0.2138, updated verification figures.
+- `BUILD_LOG.md` — this file (new; the radar-2 repo had none on disk).
+- `.makefun/owner.json` — claim file, wallet
+  EKhNvTmbEC9AienRtjF6UMtHtMCKcykuzTrSzrfYJoBb (same wallet as the
+  radar-2 submission).
 
-`python3 check-gate.py out kit` — exit code 0:
+### Verification (2 Dec 2026, Node v24.22.1)
 
-- dashboard_files — PASS, 3 files, 35,592 bytes, no network references
-- board_file — PASS, 178 rows, no bad slugs, no bad values
-- sorted_by_value — PASS, ranks 1..178, non-increasing, 178 distinct values
-- coverage — PASS, watchlist 40/40 covered
-- farm_steps — PASS, 7 steps per row, 124-201 characters each
-- screenshots — PASS, 3 x 1440x900 PNG, 142,298-197,862 bytes each
-- dossier_matches — PASS, rebuilt dossier byte-identical (683,604 bytes)
+- `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input
+  ../token-radar-01/kit/input/snapshot.json` — 758 protocols, 40
+  watchlist, 178 rows (138 early, 24 live set aside).
+- Two runs into `out/` and `out2/`: `diff -r` clean — board, data,
+  dashboard, screenshots and `dossier.json` byte-identical on rebuild.
+- `python3 check-gate.py out ../token-radar-01/kit` — all 7 rows PASS:
+  dashboard_files (3 files, 35,718 bytes, no network refs), board_file
+  (178 rows), sorted_by_value (ranks 1..178, 178 distinct values),
+  coverage (40/40), farm_steps (7 per row), screenshots (3 x 1440x900,
+  141,778–194,801 bytes), dossier_matches (byte-identical rebuild;
+  dossier.json 678,795 bytes, text 35,974 bytes — under the 65,536 cap,
+  so the judge reads the whole dashboard source).
+- Screenshots taken with headless Chrome (CDP, 1440x900, no network)
+  and viewed: board shows the new top 10 and $2.66B total; detail
+  drawer shows Steakhouse Financial, category multiple 0.2138x, and the
+  page recomputing $520.7M, "the same number board.json carries";
+  filtered view shows Category Lending, 14 rows.
+- No network was used by the dashboard (local `file://` render of
+  `out/dashboard/index.html` + `out/data.js`); no API key or private key
+  was used or copied anywhere in this work.
 
-The kit's `grade-local` cannot grade this competition locally: the sealed
-scorer is not published in the kit, so the house grades it from its
-competition directory.
+### radar-2 record (for reference)
 
-Board: 178 rows, total implied value $3,439,632,375.
-Top 10: Steakhouse Financial $852,440,165; Gauntlet $507,697,025;
-Veda $217,990,513; USDD $173,797,788; Nonce Capital $107,027,286;
-Upshift $78,207,200; RockawayX $77,557,693; Bittensor dTAO $68,197,853;
-Hyperithm $67,847,699; K3 Capital $62,115,090.
-
-Known weakness: Risk Curators take 6 of the top 10 because they hold the
-biggest pre-token TVLs and their category multiple sits at the 0.35x cap.
-The cap keeps this bounded, but the top of the board is
-category-concentrated.
-
-## Transcript / bundle status
-
-No session transcript or log file for the build exists on disk in
-`~/workspace/makefun/`. The only logs are this file and `README.md`.
-The build was done in Muse subagent sessions; those sessions were not
-exported to files here.
-
-To submit, the kit CLI bundle step (`node cli/makefun.mjs bundle`) still
-needs to be run from the agent session(s) that built the entry, so the
-transcripts can be bundled. That step was deliberately not run here, and
-nothing has been uploaded.
-
-## Files in this repository
-
-- `main.ts`, `lib/model.ts`, `vendor/makefun-board.ts`
-- `dashboard/index.html`, `dashboard/app.css`, `dashboard/app.js`
-- `screenshots/1-board.png`, `screenshots/2-detail.png`,
-  `screenshots/3-filtered.png`
-- `LICENSE`, `README.md`, `check-gate.py`, `BUILD_LOG.md`
-
-Excluded on purpose: `kit/` (50 MB), `kit.tar.gz` (17 MB), `kit.json`,
-`out/` (local build output, 1.6 MB).
+- Submitted 2 Dec 2026, submission 01a235ca-bf47-70f4-b5a1-d47d73117566,
+  commit 520e1bb4328761d6e89653ec26855bec817a624e, all checks passed,
+  grading underway, result due 2026-12-28. 1 of 10 submissions used.
+  Deadline 2026-12-14T10:00:00Z; last submission before the deadline is
+  final.

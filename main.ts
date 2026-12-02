@@ -1,4 +1,4 @@
-// Token Radar entry, radar-2 (Node 22, standard library only).
+// Token Radar entry, radar-3 (Node 22, standard library only).
 //
 // The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores every
 // rankable pre-token protocol with the model in lib/model.ts, writes the ranked board to
@@ -6,8 +6,8 @@
 // writes /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
 //
 // The dashboard is a static page, no framework and no network: dashboard/index.html, dashboard/app.css
-// and dashboard/app.js read /output/data.js, which this program writes from the same board. radar-2
-// ranks all 198 rankable pre-token protocols (the 40 watchlist protocols plus every rankable one below
+// and dashboard/app.js read /output/data.js, which this program writes from the same board. radar-3
+// ranks all 178 rankable pre-token protocols (the 40 watchlist protocols plus every rankable one below
 // the floor), scores each by a category comparable drawn from live-token protocols in the same category,
 // and gives every protocol a seven-step farm plan with costs and times.
 //
