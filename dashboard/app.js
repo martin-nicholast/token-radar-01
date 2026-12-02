@@ -1,4 +1,4 @@
-// Token Radar dashboard, radar-2. It reads window.RADAR (written beside
+// Token Radar dashboard, radar-3. It reads window.RADAR (written beside
 // dashboard/ by main.ts) and renders the ranked board, a Top 10 spotlight, a
 // filterable table, and a per-protocol detail drawer with the model's own
 // inputs and the protocol's farm plan. No network: every byte it shows is in
@@ -20,7 +20,7 @@
   }
   function fmtPct(n) { if (n === null || n === undefined || !isFinite(n)) return 'n/a'; return (n > 0 ? '+' : '') + n.toFixed(2) + '%'; }
   function fmtAge(days) { if (days === null || days === undefined) return 'unknown'; if (days >= 365) return (days / 365).toFixed(1) + 'y'; return Math.max(0, Math.round(days)) + 'd'; }
-  // The model in one function, radar-2: category comparable x growth x
+  // The model in one function, radar-3: category comparable x growth x
   // maturity x chain breadth. The page recomputes a row and checks the number
   // board.json carries, so the page and the board are the same arithmetic.
   function round4(n) { return Math.round(n * 1e4) / 1e4; }
@@ -244,7 +244,7 @@
       el('h2', { text: 'How implied value is computed' }),
       el('p', { class: 'sub', text: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
       el('div', { class: 'formula' }, 'implied = round( tvl_usd x category_multiple x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') x (1 + ' + m.chain_weight + ' x min(chains - 1, ' + m.chain_max_chains + ')) )'),
-      el('p', { class: 'sub', text: 'Category multiple: the median market-cap-to-TVL of live-token protocols in the same category, shrunk toward the global live median with a 3-protocol prior and clamped to [' + m.multiple_floor + ', ' + m.multiple_cap + ']; a category with no live comparables uses the global median. TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed; an unlisted age uses ' + m.unknown_age_days + ' days. Wrapped, staked, bridged and exchange products are excluded at every TVL, not only above the floor.' }));
+      el('p', { class: 'sub', text: 'Category multiple: the median market-cap-to-TVL of live-token protocols in the same category, shrunk toward the global live median with a ' + m.shrink_prior + '-protocol prior and clamped to [' + m.multiple_floor + ', ' + m.multiple_cap + ']; a category with fewer than ' + m.min_live_comparables + ' live comparables, or none, uses the global median, because one protocol\'s ratio is not a category median. TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed; an unlisted age uses ' + m.unknown_age_days + ' days. Wrapped, staked, bridged and exchange products are excluded at every TVL, not only above the floor.' }));
   }
   var dialog = el('dialog', { class: 'detail', id: 'detail', 'aria-labelledby': 'detail-title' });
   dialog.addEventListener('close', function () { state.selected = null; writeHash(); });
